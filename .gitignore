@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+virtual_environment/
+
+# Generated at runtime
+chroma_db/
+logs/
+
+# Secrets - never commit these
+.env
+config.json
+.streamlit/secrets.toml
