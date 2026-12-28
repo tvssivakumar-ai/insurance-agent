@@ -1,8 +1,0 @@
-# Python
-__pycache__/
-*.py[cod]
-virtual_environment/
-
-# Generated at runtime
-chroma_db/
-logs/
