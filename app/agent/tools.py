@@ -181,13 +181,14 @@ def retrieve_policy_text(queries: List[str]) -> str:
 
 
 @tool
-def generate_recommendation(claim_data: Dict[str, Any], policy_text: str) -> Dict[str, Any]:
+def generate_recommendation(claim_data: Dict[str, Any], policy_text: str, claim_facts: str) -> Dict[str, Any]:
     """
     Generate claim approval/denial recommendation based on policy.
 
     Args:
         claim_data: Parsed claim data
         policy_text: Retrieved policy information
+        claim_facts: Verified facts from exact lookups
 
     Returns:
         {"recommendation": str, "reasoning": str}
@@ -200,7 +201,9 @@ def generate_recommendation(claim_data: Dict[str, Any], policy_text: str) -> Dic
             vendor_name=claim_data.get("vendor_name", "N/A"),
             claim_amount=claim_data.get("claim_amount", 0),
             invoice_items=json.dumps(claim_data.get("invoice_items", [])),
-            policy_text=policy_text[:2000]  # Limit context size
+            policy_holder=claim_data.get("policy_holder", "N/A"),
+            claim_facts=claim_facts,
+            policy_text=policy_text[:2000] or "None"  # Limit context size
         )
 
         response = llm.invoke(prompt)
@@ -221,7 +224,8 @@ def finalize_decision(
     claim_data: Dict[str, Any],
     recommendation: str,
     recommendation_reasoning: str,
-    price_check_result: str
+    price_check_result: str,
+    claim_facts: str
 ) -> Dict[str, Any]:
     """
     Finalize the claim decision considering all factors.
@@ -231,6 +235,7 @@ def finalize_decision(
         recommendation: Initial recommendation
         recommendation_reasoning: Reasoning for recommendation
         price_check_result: Result of price verification
+        claim_facts: Verified facts from exact lookups
 
     Returns:
         {"final_decision": str, "final_reasoning": str}
@@ -242,7 +247,8 @@ def finalize_decision(
             claim_id=claim_data.get("claim_id", "N/A"),
             recommendation=recommendation,
             recommendation_reasoning=recommendation_reasoning,
-            price_check_result=price_check_result
+            price_check_result=price_check_result,
+            claim_facts=claim_facts
         )
 
         response = llm.invoke(prompt)

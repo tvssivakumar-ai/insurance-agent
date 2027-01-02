@@ -293,6 +293,7 @@ def main():
                             "is_valid": result.get("is_valid"),
                             "validation_reason": result.get("validation_reason", "Valid"),
                             "policy_queries_generated": len(result.get("policy_queries", [])),
+                            "verified_facts": (result.get("claim_facts") or {}).get("text", "").split("\n"),
                             "recommendation": result.get("recommendation"),
                             "recommendation_reasoning": result.get("recommendation_reasoning"),
                             "price_check_result": result.get("price_check_result"),

@@ -15,6 +15,7 @@ from app.agent.tools import (
     generate_recommendation,
     finalize_decision
 )
+from app.database.records import get_claim_facts, remove_other_customers
 from app.utils.logger import logger
 from app.utils.config import config
 
@@ -89,7 +90,11 @@ def retrieve_policy_node(state: ClaimState) -> ClaimState:
 
     policy_text = retrieve_policy_text.invoke({"queries": state["policy_queries"]})
 
-    state["retrieved_policy_text"] = policy_text
+    # Exact lookup by policyholder ID. The search above only finds similar records.
+    state["claim_facts"] = get_claim_facts(
+        state["policy_holder"], state["vendor_name"], state["claim_amount"]
+    )
+    state["retrieved_policy_text"] = remove_other_customers(policy_text, state["policy_holder"])
     state["current_step"] = "policy_retrieved"
 
     return state
@@ -101,6 +106,7 @@ def recommendation_node(state: ClaimState) -> ClaimState:
 
     claim_data = {
         "claim_id": state["claim_id"],
+        "policy_holder": state["policy_holder"],
         "vendor_name": state["vendor_name"],
         "claim_amount": state["claim_amount"],
         "invoice_items": state["invoice_items"]
@@ -108,7 +114,8 @@ def recommendation_node(state: ClaimState) -> ClaimState:
 
     result = generate_recommendation.invoke({
         "claim_data": claim_data,
-        "policy_text": state["retrieved_policy_text"]
+        "policy_text": state["retrieved_policy_text"],
+        "claim_facts": state["claim_facts"]["text"]
     })
 
     state["recommendation"] = result.get("recommendation")
@@ -150,11 +157,26 @@ def finalize_decision_node(state: ClaimState) -> ClaimState:
         "claim_data": claim_data,
         "recommendation": state["recommendation"],
         "recommendation_reasoning": state["recommendation_reasoning"],
-        "price_check_result": state["price_check_result"]
+        "price_check_result": state["price_check_result"],
+        "claim_facts": state["claim_facts"]["text"]
     })
 
     state["final_decision"] = result.get("final_decision")
     state["final_reasoning"] = result.get("final_reasoning")
+
+    # Safety net: the AI cannot approve a claim unless the policy was found and the
+    # amount is within its limit.
+    facts = state["claim_facts"]
+    if state["final_decision"] == "APPROVED" and facts["within_limit"] is not True:
+        logger.warning("⚠️ Approval changed to REQUIRES_REVIEW: policy or limit check not passed")
+        state["final_decision"] = "REQUIRES_REVIEW"
+        if not facts["policy_found"]:
+            reason = f"no policy could be confirmed for policyholder {state['policy_holder']}"
+        elif facts["within_limit"] is False:
+            reason = f"the amount is over the coverage limit of policy {facts['policy_id']}"
+        else:
+            reason = "the claim amount could not be checked against the coverage limit"
+        state["final_reasoning"] = f"Sent for manual review because {reason}."
     state["current_step"] = "completed"
 
     return state

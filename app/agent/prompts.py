@@ -56,12 +56,20 @@ GENERATE_RECOMMENDATION_PROMPT = """You are a claims adjudication assistant. Bas
 
 Claim Details:
 - Claim ID: {claim_id}
+- Policy Holder: {policy_holder}
 - Vendor: {vendor_name}
 - Amount: ${claim_amount}
 - Items: {invoice_items}
 
-Relevant Policy Information:
+Verified Facts:
+{claim_facts}
+
+Other Related Records (from search):
 {policy_text}
+
+The verified facts were looked up and calculated by the system. Treat them as correct:
+- Use only the policy named in them. Never cite another customer's policy.
+- Do not redo or contradict the limit check.
 
 Analyze the claim against the policy and provide:
 1. Recommendation: APPROVE or DENY
@@ -76,9 +84,18 @@ Return ONLY a JSON object:
 FINALIZE_DECISION_PROMPT = """You are a claims decision assistant. Based on all information, provide the final decision.
 
 Claim ID: {claim_id}
+
+Verified Facts:
+{claim_facts}
+
 Initial Recommendation: {recommendation}
 Recommendation Reasoning: {recommendation_reasoning}
 Price Check Result: {price_check_result}
+
+The verified facts were looked up and calculated by the system. Treat them as correct:
+- Use only the policy named in them. Never cite another customer's policy.
+- Do not redo or contradict the limit check.
+- HIGH_AMOUNT_FLAGGED only means the claim is over $10,000. It is not evidence of overcharging.
 
 Provide a final decision considering:
 1. Policy compliance

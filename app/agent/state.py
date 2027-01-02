@@ -24,6 +24,7 @@ class ClaimState(TypedDict):
     # Policy retrieval
     policy_queries: Optional[List[str]]
     retrieved_policy_text: Optional[str]
+    claim_facts: Optional[Dict[str, Any]]  # Exact lookups, see database/records.py
 
     # Recommendation
     recommendation: Optional[str]
